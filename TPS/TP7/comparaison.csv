@@ -1,0 +1,7 @@
+Indicateur,Avant strict (%),Avant sans balises (%),Après (%),Gain strict (points),Gain sans balises (points)
+Objet JSON,0,100,100,100,0
+Champs exacts,0,79.65,99.75,99.75,20.10
+Facture exacte,0,10,93.33,93.33,83.33
+Numéro exact,0,100,100,100,0
+TTC exact,0,100,100,100,0
+Lignes exactes,0,13.33,93.33,93.33,80

@@ -1,0 +1,4 @@
+Numéro,Champ,Attendu,Prédit
+FAC-2025-00142,client.adresse,"39, avenue des Cèdres","39, avenue des Cédres"
+FAC-2025-00142,lignes.3.prix_unitaire_ht,469.8,489.8
+FAC-2025-00281,lignes.0.prix_unitaire_ht,1138.5,138.5
