@@ -1,0 +1,8 @@
+**
+!requirements.txt
+!requirements_part3.txt
+!requirements_part4.txt
+!maintdoc/
+!maintdoc/**/*.py
+!discord_part4.py
+!mcp_part3.py

@@ -1,0 +1,12 @@
+.streamlit/secrets.toml
+discord.env
+.env.discord
+discord_token
+api_key
+users.json
+demo.json
+.maintdoc-discord/
+.env
+.venv*/
+__pycache__/
+*.sqlite3*

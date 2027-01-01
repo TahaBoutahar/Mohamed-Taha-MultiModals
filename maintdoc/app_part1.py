@@ -1,51 +1,146 @@
-"""MaintDoc • RAG local avec références par page."""
-import streamlit as st
-import requests
-from maintdoc.part1 import MaintDocPart1
+"""MaintDoc • Partie I. Interface documentaire locale."""
+import hashlib
+import os
+from pathlib import Path
 
-st.set_page_config(page_title="MaintDoc | RAG local", layout="wide")
-st.title("MaintDoc · RAG multimodal")
-st.caption("Le document reste en mémoire pendant cette session. Après un redémarrage, indexez-le à nouveau.")
+import streamlit as st
+from maintdoc.part1 import library
+from maintdoc.part1.config import Settings
+from maintdoc.part1.parse_v2 import photo
+from maintdoc.part1.rag_v2 import Models, ingest, retrieve, answer
+
+st.set_page_config(page_title="MaintDoc | Recherche documentaire", layout="wide")
+st.title("MaintDoc")
+if library.LOCAL_OLLAMA:
+    st.caption("Mode local · EmbeddingGemma · images décrites par Qwen-VL · reclassement lexical et vectoriel")
+st.caption("Recherche multimodale · Partie I")
+st.info("Aide documentaire uniquement. Faites valider toute intervention par un technicien habilité.")
+
+
+@st.cache_resource
+def models():
+    return Models(Settings())
+
+
+def access():
+    # Les groupes sont attribués par l’administrateur, jamais par le formulaire.
+    if os.getenv("MAINTDOC_ACCESS", "local") == "local":
+        st.sidebar.caption("Mode local individuel · bibliothèque de démonstration partagée")
+        return ("demo",), True
+    if not st.user.is_logged_in:
+        if st.button("Se connecter"):
+            st.login()
+        st.stop()
+    if st.sidebar.button("Se déconnecter"):
+        st.logout()
+    if not st.user.get("email_verified", False):
+        st.error("Identité non vérifiée.")
+        st.stop()
+    email = st.user.email.casefold()
+    groups = tuple(st.secrets["document_groups"].get(email, []))
+    if not groups:
+        st.error("Aucun accès documentaire attribué.")
+        st.stop()
+    return groups, email in st.secrets.get("indexers", {}).get("emails", [])
+
+
+groups, can_index = access()
 with st.sidebar:
-    pdf = st.file_uploader("Manuel PDF", type=["pdf"])
-    images = st.checkbox("Analyser les images avec CLIP et BLIP")
-    generate = st.checkbox("Rédiger avec Qwen via Ollama", value=True)
-    st.caption("Les modèles sont téléchargés à la première utilisation.")
-    if not pdf:
-        st.session_state.pop("index_local", None)
+    st.header("Bibliothèque")
+    if can_index:
+        with st.expander("Ajouter des manuels"):
+            uploads = st.file_uploader("Documents PDF", type=["pdf"], accept_multiple_files=True)
+            family = st.text_input("Famille d’équipements", placeholder="Pompes hydrauliques")
+            version = st.text_input("Version documentaire", value="1")
+            group = st.selectbox("Groupe autorisé", groups)
+            ocr = st.checkbox("OCR local des scans et figures", value=True)
+            st.caption("L’OCR utilise Tesseract avec les langues française et anglaise.")
+            if st.button("Indexer les documents", disabled=not uploads or not family.strip() or not version.strip()):
+                st.session_state.pop("v2_result", None)
+                for file in uploads:
+                    try:
+                        with st.spinner(f"Indexation de {file.name}…"):
+                            count = ingest(models(), file.getvalue(), Path(file.name).name,
+                                           family.strip(), version.strip(), group, groups, ocr)
+                        st.success(f"{file.name} · {count} éléments")
+                    except Exception as exc:
+                        st.error(f"{file.name} · {exc}")
+    docs = library.catalog(groups)
+    families = sorted({d["family"] for d in docs})
+    st.metric("Documents accessibles", len(docs))
+    st.caption(f"{len(families)} familles d’équipements")
+    chosen = st.multiselect("Familles à consulter", families, default=families)
+    titles = {d["id"]: f"{d['name']} · v{d['version']} · {d['family']} · {d['id'][:6]}"
+              for d in docs if d["family"] in chosen}
+    selected = st.multiselect("Manuels", list(titles), default=list(titles), format_func=titles.get)
+    st.caption("Les fichiers et vecteurs sont conservés sur cet ordinateur.")
+if not selected:
+    st.info("Ajoutez ou sélectionnez un manuel dans la bibliothèque.")
+    st.stop()
+
+question = st.text_area("Votre question", placeholder="Que signifie ce voyant sur le panneau de commande ?",
+                        max_chars=1000, height=100)
+upload = st.file_uploader("Photographie facultative", type=["jpg", "jpeg", "png"])
+picture = None
+if upload:
+    if upload.size > 10 * 1024**2:
+        st.error("La photo dépasse 10 Mo.")
         st.stop()
-    key = (pdf.file_id, images)
-    if st.session_state.get("pdf_key") != key:
-        st.session_state.pop("index_local", None)
-    if st.button("Indexer le PDF", type="primary"):
-        try:
-            with st.spinner("Lecture du document et calcul des vecteurs…"):
-                index = MaintDocPart1(pdf.getvalue(), pdf.name, images)
-                st.session_state.index_local = index
-                st.session_state.pdf_key = key
-        except Exception as exc:
-            st.error(f"Échec de l’indexation. {exc}")
-    index = st.session_state.get("index_local")
-    if index is None:
+    picture = upload.getvalue()
+    try:
+        st.image(photo(picture), width=300)
+    except (OSError, ValueError):
+        st.error("Photo illisible. Choisissez une autre image.")
         st.stop()
-    st.success(f"{len(index.rows)} extraits indexés, dont {len(index.images)} images.")
-with st.form("search"):
-    question = st.text_input("Question sur ce document")
-    submit = st.form_submit_button("Rechercher", type="primary")
-if submit and question.strip():
-    rows = index.retrieve(question.strip())
+generate = st.checkbox("Analyser les preuves et rédiger avec Qwen-VL", value=True)
+key = (groups, tuple(selected), question, hashlib.sha256(picture or b"").hexdigest(), generate)
+if st.button("Rechercher", type="primary", disabled=not question.strip()):
+    st.session_state.pop("v2_result", None)
+    try:
+        with st.spinner("Recherche textuelle et visuelle, puis reclassement…"):
+            rows = retrieve(models(), question.strip(), groups, selected, picture)
+        for row in rows:
+            if row["visual"] is not None:
+                row["visual"] = True
+        result = None
+        if generate:
+            try:
+                with st.spinner("Analyse des images et vérification des citations…"):
+                    result = answer(models(), question, rows, groups, picture)
+            except Exception:
+                st.warning("Génération ou vérification indisponible. Vérifiez Ollama et le modèle qwen2.5vl:7b. Les extraits restent disponibles.")
+        st.session_state.v2_result = (key, rows, result)
+    except Exception as exc:
+        st.error(f"Recherche interrompue. {exc}")
+
+saved = st.session_state.get("v2_result")
+if saved and saved[0] == key:
+    _, rows, result = saved
+    if result:
+        if result["observation"]:
+            st.subheader("Observation visuelle à confirmer")
+            st.text(result["observation"])
+        if result["message"]:
+            st.warning(result["message"])
+        if result["claims"]:
+            st.subheader("Réponse documentée")
+            for claim in result["claims"]:
+                row = rows[claim["source"]-1]
+                st.text(claim["text"])
+                st.caption(f"[{claim['source']}] {row['name']} · v{row['version']} · p. {row['page']} · {row['label']}")
+                st.text("« " + claim["quote"] + " »")
+    st.subheader("Sources retrouvées")
     if not rows:
-        st.info("Aucun extrait suffisamment proche.")
-        st.stop()
-    if generate:
-        try:
-            with st.spinner("Rédaction de la réponse…"):
-                st.write(index.answer(question, rows))
-        except (requests.RequestException, ValueError, KeyError):
-            st.warning("Qwen indisponible. Consultez les passages ci-dessous.")
-    st.subheader("Sources")
+        st.info("Aucune source disponible pour cette sélection.")
     for i, row in enumerate(rows, 1):
-        with st.expander(f"[{i}] {pdf.name} · p. {row['page']} · {row['kind']} · {row['score']:.3f}", expanded=i == 1):
+        with st.expander(f"[{i}] {row['name']} · p. {row['page']} · {row['label']}", expanded=i == 1):
+            st.caption(f"{row['family']} · version {row['version']} · {row['kind']} · identifiant {row['id']}")
             st.text(row["content"])
-            if row.get("image") is not None:
-                st.image(row["image"], width=400)
+            if row["visual"] is not None:
+                st.image(library.asset(row["id"], groups), width=450)
+            if st.button("Afficher la page originale", key=f"page-{i}"):
+                import pymupdf
+                with pymupdf.open(stream=library.asset(row["id"], groups, pdf=True), filetype="pdf") as pdf:
+                    page = pdf[row["page"]-1]
+                    scale = min(1.6, 1800 / max(page.rect.width, page.rect.height))
+                    st.image(page.get_pixmap(matrix=pymupdf.Matrix(scale, scale)).tobytes("png"))

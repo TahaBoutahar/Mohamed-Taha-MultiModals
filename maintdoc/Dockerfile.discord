@@ -1,0 +1,11 @@
+FROM python:3.12-slim
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
+WORKDIR /opt/maintdoc
+RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 ca-certificates && rm -r /var/lib/apt/lists/*
+COPY requirements.txt requirements_part3.txt requirements_part4.txt ./
+RUN python -m pip install --index-url https://download.pytorch.org/whl/cpu torch && python -m pip install -r requirements_part4.txt
+COPY maintdoc ./maintdoc
+COPY discord_part4.py mcp_part3.py ./
+RUN useradd --uid 10001 --create-home maintdoc
+USER maintdoc
+CMD ["python", "discord_part4.py"]

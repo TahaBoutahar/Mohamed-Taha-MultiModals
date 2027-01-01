@@ -1,0 +1,71 @@
+name: maintdoc-discord
+x-base: &base
+  image: maintdoc-discord:local
+  build:
+    context: .
+    dockerfile: Dockerfile.discord
+  restart: unless-stopped
+  user: "${MAINTDOC_UID:-10001}:${MAINTDOC_GID:-10001}"
+  read_only: true
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: ["ALL"]
+  tmpfs:
+    - /tmp:rw,nosuid,size=512m
+x-settings: &settings
+  MAINTDOC_ACCESS: oidc
+  MAINTDOC_DATA: /data
+  DISCORD_GUILD_ID: "${DISCORD_GUILD_ID:?Specify the dedicated Discord server ID}"
+services:
+  api:
+    <<: *base
+    command: ["python", "-m", "uvicorn", "maintdoc.part4.backend:app", "--host", "127.0.0.1", "--port", "8020", "--workers", "1", "--no-access-log"]
+    environment:
+      <<: *settings
+      MAINTDOC_API_KEY_FILE: /run/secrets/api_key
+      OLLAMA_BASE_URL: http://host.docker.internal:11434
+      MAINTDOC_VLM: "${MAINTDOC_VLM:-qwen2.5vl:7b}"
+      HF_HOME: /cache
+      HF_HUB_DISABLE_TELEMETRY: "1"
+    volumes:
+      - "${MAINTDOC_HOST_DATA:?Specify the existing MaintDoc data directory}:/data"
+      - "${MAINTDOC_HOST_CACHE:?Specify a writable model cache}:/cache"
+    secrets: [api_key]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8020/health',timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+  mcp:
+    <<: *base
+    network_mode: service:api
+    depends_on:
+      api:
+        condition: service_healthy
+    command: ["python", "mcp_part3.py"]
+    environment: *settings
+    volumes:
+      - "${MAINTDOC_HOST_DATA}/maintenance:/data/maintenance"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1',8010),3).close()"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+  discord:
+    <<: *base
+    network_mode: service:api
+    depends_on:
+      mcp:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    environment:
+      <<: *settings
+      DISCORD_BOT_TOKEN_FILE: /run/secrets/discord_token
+      MAINTDOC_API_KEY_FILE: /run/secrets/api_key
+    secrets: [api_key, discord_token]
+secrets:
+  api_key:
+    file: "${MAINTDOC_SECRET_DIR:?Specify the private secrets directory}/api_key"
+  discord_token:
+    file: "${MAINTDOC_SECRET_DIR}/discord_token"
