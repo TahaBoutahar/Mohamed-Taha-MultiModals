@@ -4,7 +4,7 @@ import hashlib
 import streamlit as st
 
 from maintdoc.part1 import library
-from maintdoc.part1.config import Settings
+from maintdoc.part1.config import CLOUD, PROVIDER_LABEL, Settings
 from maintdoc.part1.parse_v2 import photo
 from maintdoc.part1.rag_v2 import Models
 from maintdoc.part3 import security
@@ -12,6 +12,10 @@ from maintdoc.part3.workflow import Workflow, plan
 
 st.set_page_config(page_title="MaintDoc · Maintenance", layout="wide")
 st.title("MaintDoc · Assistance maintenance")
+st.sidebar.caption(f"Fournisseur IA · {PROVIDER_LABEL}")
+if CLOUD:
+    st.warning("OpenAI · Les textes, images et questions traités sont envoyés à l’API et peuvent être facturés. Utilisez uniquement des données autorisées.")
+
 st.caption("Partie III · LangGraph et MCP · Historique et tickets fictifs")
 st.info("Aide documentaire uniquement. Aucune commande de machine. Faites valider les interventions par un technicien habilité.")
 
@@ -101,7 +105,7 @@ if st.button("Traiter la demande", type="primary", disabled=not question.strip()
         st.error("Accès refusé. Aucune création demandée au serveur.")
         st.stop()
     except Exception:
-        st.error("Traitement interrompu. Vérifiez le serveur MCP et, pour la recherche, les modèles locaux et Ollama.")
+        st.error(f"Traitement interrompu. Vérifiez le serveur MCP et le fournisseur {PROVIDER_LABEL}.")
         st.stop()
 
 if not case:

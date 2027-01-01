@@ -7,9 +7,15 @@ from pathlib import Path
 
 import numpy as np
 
+from .config import EMBEDDINGS
+
 ROOT = Path(os.getenv("MAINTDOC_DATA", Path.home() / ".maintdoc"))
-LOCAL_OLLAMA = os.getenv("MAINTDOC_EMBEDDINGS", "ollama") == "ollama"
-INDEX = "embeddinggemma-qwenvl-v1" if LOCAL_OLLAMA else "minilm-clip-multilingual-v1"
+CAPTION_INDEX = EMBEDDINGS != "clip"
+INDEX = {
+    "ollama": "embeddinggemma-qwenvl-v1",
+    "clip": "minilm-clip-multilingual-v1",
+    "openai": "openai-embedding3small-gpt54mini-v1",
+}[EMBEDDINGS]
 
 
 @contextmanager
@@ -45,7 +51,7 @@ def save(data, name, family, version, group, groups, rows):
     if group not in groups or not family.strip() or not version.strip() or not rows:
         raise ValueError("Vérifiez le groupe, la famille, la version et le contenu du PDF.")
     doc = identity(data, family, version, group)
-    if LOCAL_OLLAMA:
+    if CAPTION_INDEX:
         doc = hashlib.sha256((INDEX + doc).encode()).hexdigest()
     with connection() as db:
         db.execute("INSERT OR REPLACE INTO documents VALUES(?,?,?,?,?,?,?)",

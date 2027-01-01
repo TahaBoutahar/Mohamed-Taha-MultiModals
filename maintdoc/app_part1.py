@@ -5,13 +5,17 @@ from pathlib import Path
 
 import streamlit as st
 from maintdoc.part1 import library
-from maintdoc.part1.config import Settings
+from maintdoc.part1.config import CLOUD, PROVIDER_LABEL, Settings
 from maintdoc.part1.parse_v2 import photo
 from maintdoc.part1.rag_v2 import Models, ingest, retrieve, answer
 
 st.set_page_config(page_title="MaintDoc | Recherche documentaire", layout="wide")
 st.title("MaintDoc")
-if library.LOCAL_OLLAMA:
+st.sidebar.caption(f"Fournisseur IA · {PROVIDER_LABEL}")
+if CLOUD:
+    st.warning("OpenAI · Les textes, images et questions traités sont envoyés à l’API et peuvent être facturés. Utilisez uniquement des données autorisées.")
+
+if not CLOUD and library.CAPTION_INDEX:
     st.caption("Mode local · EmbeddingGemma · images décrites par Qwen-VL · reclassement lexical et vectoriel")
 st.caption("Recherche multimodale · Partie I")
 st.info("Aide documentaire uniquement. Faites valider toute intervention par un technicien habilité.")
@@ -92,7 +96,7 @@ if upload:
     except (OSError, ValueError):
         st.error("Photo illisible. Choisissez une autre image.")
         st.stop()
-generate = st.checkbox("Analyser les preuves et rédiger avec Qwen-VL", value=True)
+generate = st.checkbox(f"Analyser les preuves et rédiger avec {PROVIDER_LABEL}", value=True)
 key = (groups, tuple(selected), question, hashlib.sha256(picture or b"").hexdigest(), generate)
 if st.button("Rechercher", type="primary", disabled=not question.strip()):
     st.session_state.pop("v2_result", None)
@@ -108,7 +112,7 @@ if st.button("Rechercher", type="primary", disabled=not question.strip()):
                 with st.spinner("Analyse des images et vérification des citations…"):
                     result = answer(models(), question, rows, groups, picture)
             except Exception:
-                st.warning("Génération ou vérification indisponible. Vérifiez Ollama et le modèle qwen2.5vl:7b. Les extraits restent disponibles.")
+                st.warning(f"Génération ou vérification indisponible avec {PROVIDER_LABEL}. Les extraits restent disponibles.")
         st.session_state.v2_result = (key, rows, result)
     except Exception as exc:
         st.error(f"Recherche interrompue. {exc}")

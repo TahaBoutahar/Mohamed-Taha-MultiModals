@@ -6,13 +6,16 @@ from collections import Counter
 import streamlit as st
 
 from maintdoc.part1 import library
-from maintdoc.part1.config import Settings
+from maintdoc.part1.config import CLOUD, PROVIDER_LABEL, Settings
 from maintdoc.part1.rag_v2 import Models, answer, retrieve_candidates
 from maintdoc.part2.dataset import SPLITS, records, root, split_map, annotate, load, snapshot, withdraw
-from maintdoc.part2.experiment import train, compare, Ranker
 
 st.set_page_config(page_title="MaintDoc · Adaptation du classement", layout="wide")
 st.title("MaintDoc · Fine-tuning du reranker")
+st.sidebar.caption(f"Fournisseur IA · {PROVIDER_LABEL}")
+if CLOUD:
+    st.warning("OpenAI · Les textes, images et questions traités sont envoyés à l’API et peuvent être facturés. Utilisez uniquement des données autorisées.")
+
 st.caption("Partie II · Les modèles de génération et de vision restent inchangés.")
 
 if os.getenv("MAINTDOC_ACCESS", "local") == "local":
@@ -127,6 +130,7 @@ if stage == "Entraîner":
     if st.button("Démarrer l’entraînement", disabled=not all(counts[s] for s in SPLITS)):
         status = st.empty()
         try:
+            from maintdoc.part2.experiment import train
             run = train(groups, epochs, demo, status.info)
             status.success(f"Modèle enregistré · {run.name}")
         except Exception as exc:
@@ -148,6 +152,7 @@ if stage == "Tester le modèle":
     q = st.text_input("Nouvelle question", max_chars=500)
     if st.button("Interroger le RAG adapté", disabled=not q.strip()):
         candidates = retrieve_candidates(encoder(), q, groups, [d["id"] for d in docs])
+        from maintdoc.part2.experiment import Ranker
         rows = Ranker(run / "model").order(q, candidates)[:5]
         try:
             render(answer(encoder(), q, rows, groups))
@@ -162,6 +167,7 @@ st.caption("Chaque méthode reçoit les mêmes candidats. Une référence absent
 if st.button("Calculer les métriques"):
     status = st.empty()
     try:
+        from maintdoc.part2.experiment import compare
         compare(groups, run, encoder(), status.info)
         status.success("Évaluation terminée.")
     except Exception as exc:
@@ -180,7 +186,7 @@ if report_path.exists():
     qid = st.selectbox("Question de test", list(questions), format_func=questions.get)
     entries = [r for r in report["results"] if r["qid"] == qid]
     review_path = run / f"review-{qid}.json"
-    if not review_path.exists() and st.button("Générer les trois réponses avec Qwen-VL"):
+    if not review_path.exists() and st.button(f"Générer les trois réponses avec {PROVIDER_LABEL}"):
         try:
             outputs = {}
             for entry in entries:

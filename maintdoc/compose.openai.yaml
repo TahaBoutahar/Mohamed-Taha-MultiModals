@@ -1,0 +1,11 @@
+# Optional overlay for compose.discord.yaml — the API alone receives this key
+services:
+  api:
+    environment:
+      MAINTDOC_PROVIDER: openai
+      OPENAI_API_KEY_FILE: /run/secrets/openai_api_key
+    secrets:
+      - openai_api_key
+secrets:
+  openai_api_key:
+    file: "${MAINTDOC_SECRET_DIR:?Specify the private secrets directory}/openai_api_key"

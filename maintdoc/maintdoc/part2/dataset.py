@@ -6,6 +6,7 @@ import sqlite3
 from contextlib import closing
 
 from maintdoc.part1 import library
+from maintdoc.part1.config import CLOUD
 
 BASE = "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1"
 SPLITS = ("train", "validation", "test")
@@ -16,6 +17,8 @@ def root(groups):
     if len(groups) != 1:
         raise ValueError("Sélectionnez un seul groupe pour l'expérience.")
     path = library.ROOT / "part2" / hashlib.sha256(groups[0].encode()).hexdigest()[:16]
+    if CLOUD:
+        path = path / library.INDEX
     path.mkdir(parents=True, exist_ok=True, mode=0o700)
     return path
 

@@ -10,3 +10,5 @@ demo.json
 .venv*/
 __pycache__/
 *.sqlite3*
+openai_api_key
+.env.*

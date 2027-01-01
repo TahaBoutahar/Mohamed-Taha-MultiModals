@@ -13,7 +13,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from starlette.responses import JSONResponse
 
 from maintdoc.part1 import library
-from maintdoc.part1.config import Settings
+from maintdoc.part1.config import CLOUD, Settings
+from maintdoc.part1 import cloud
 from maintdoc.part1.parse_v2 import photo, png
 from maintdoc.part1.rag_v2 import Models
 from maintdoc.part3 import security
@@ -50,6 +51,8 @@ async def lifespan(app):
     guild()
     secret("MAINTDOC_API_KEY")
     security.profiles()
+    if CLOUD:
+        cloud.api_key()
 
     async def cleanup():
         while True:
