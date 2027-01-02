@@ -44,12 +44,16 @@ cd "$HOME/Desktop/Mohamed Taha MultiModals/maintdoc"
 python3.12 -m venv .venv312
 source .venv312/bin/activate
 python -m pip install --upgrade pip
-python -m pip install -r requirements_part2.txt -r requirements_part4.txt
+python -m pip install -r requirements_part4.txt
 python -m pip check
 tesseract --list-langs
 ```
 
-The requirements include Parts 1 and 3 through nested files — look for fra and eng for OCR
+The Discord requirements include Parts 1 and 3 and the Part 2 annotation interface — look for fra and eng for OCR
+
+For the standalone RAG dashboard only, `python -m pip install -r requirements.txt` is sufficient — neither default provider needs PyTorch, Transformers, SentencePiece or Sentence Transformers
+
+The Discord Docker image uses the same lightweight default dependencies — use the native installation for the optional CLIP profile
 
 ### Option A — OpenAI without Ollama
 
@@ -178,13 +182,29 @@ Try **Quelle est la pression maximale autorisée ?** as a negative test — the 
 
 **Important for the teacher** — the default version uses SQLite and NumPy similarity scoring, with Ollama embeddings and image descriptions — the original PostgreSQL and PGVector requirement remains a difference from this implementation
 
+For the optional CLIP profile only, install the extra libraries first
+
+```bash
+python -m pip install -r requirements_clip.txt
+python -m pip check
+```
+
 With the Ollama provider, the alternate profile uses MiniLM, CLIP, BLIP and a cross-encoder — set `export MAINTDOC_EMBEDDINGS=clip` before starting the relevant apps and API, then reindex the documents for that profile — this needs additional model downloads
 
 Return to the existing demo with `export MAINTDOC_EMBEDDINGS=ollama` and restart the affected apps — each profile has a separate index revision
 
 ## 4 — Part 2 | Fine-tuning for later
 
-**Skip training for now** — Parts 1, 3 and 4 can work without it
+**Skip training for now** — the annotation screen works with the default install
+
+Only when you need to train, evaluate or test a saved ranker, install these extras in the same virtual environment and reopen Part 2
+
+```bash
+python -m pip install -r requirements_part2.txt
+python -m pip check
+```
+
+Installing the extras does not start training
 
 This part adapts a multilingual cross-encoder called `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` — it learns which retrieved passage should appear first while the text and vision models stay unchanged
 

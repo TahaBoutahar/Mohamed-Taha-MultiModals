@@ -6,7 +6,7 @@ from collections import Counter
 import streamlit as st
 
 from maintdoc.part1 import library
-from maintdoc.part1.config import CLOUD, PROVIDER_LABEL, Settings
+from maintdoc.part1.config import CLOUD, PROVIDER_LABEL, Settings, missing_ml_packages
 from maintdoc.part1.rag_v2 import Models, answer, retrieve_candidates
 from maintdoc.part2.dataset import SPLITS, records, root, split_map, annotate, load, snapshot, withdraw
 
@@ -119,6 +119,11 @@ if stage == "Annoter":
                         st.rerun()
                     except ValueError as exc:
                         st.error(str(exc))
+    st.stop()
+
+if missing_ml_packages():
+    st.info("Pour entraîner, tester ou évaluer le modèle, installez les dépendances facultatives puis relancez l’application")
+    st.code("python -m pip install -r requirements_part2.txt", language="bash")
     st.stop()
 
 if stage == "Entraîner":

@@ -1,5 +1,13 @@
 """Modèles locaux de MaintDoc."""
 import os
+from importlib.util import find_spec
+
+
+def missing_ml_packages(*, clip=False):
+    modules = ["torch", "transformers", "sentencepiece"]
+    if clip:
+        modules.append("sentence_transformers")
+    return [name for name in modules if find_spec(name) is None]
 
 
 class Settings:
@@ -18,4 +26,6 @@ CLOUD = PROVIDER == "openai"
 EMBEDDINGS = "openai" if CLOUD else os.getenv("MAINTDOC_EMBEDDINGS", "ollama")
 if not CLOUD and EMBEDDINGS not in {"ollama", "clip"}:
     raise ValueError("MAINTDOC_EMBEDDINGS doit être ollama ou clip.")
+if EMBEDDINGS == "clip" and missing_ml_packages(clip=True):
+    raise RuntimeError("Profil CLIP incomplet — python -m pip install -r requirements_clip.txt")
 PROVIDER_LABEL = "OpenAI" if CLOUD else "Ollama"

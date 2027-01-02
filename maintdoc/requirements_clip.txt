@@ -1,0 +1,3 @@
+# Optional MiniLM, CLIP, BLIP and cross-encoder profile
+-r requirements_part2.txt
+sentence-transformers>=3.3

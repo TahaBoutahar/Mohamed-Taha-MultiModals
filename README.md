@@ -19,6 +19,13 @@ python launch.py 1
 - **ollama** runs locally by default — install [the models and OCR tools](maintdoc/MaintDoc-Guide.md#1--install-once) first
 - **openai** uses your own OpenAI API key — enter it at the hidden Terminal prompt — charges may apply and processed text and images go to OpenAI
 
+The default dashboards and Discord service run without PyTorch — for optional features, install only the extra packages you need
+
+| Feature | Extra command |
+|---|---|
+| Part 2 training and evaluation | `python -m pip install -r requirements_part2.txt` |
+| Local CLIP and BLIP profile | `python -m pip install -r requirements_clip.txt` |
+
 Open **Ajouter des manuels**, index [the demo PDF](maintdoc/demo_hx100/HX100-demo.pdf) as HX-100, select the [panel photo](maintdoc/demo_hx100/panneau.png) and ask **Que signifie le voyant orange ?**
 
 Disable OCR in the upload panel if Tesseract is missing — the sample contains selectable text
