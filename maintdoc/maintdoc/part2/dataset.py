@@ -136,3 +136,21 @@ def snapshot(parts, pools):
     signature = {s: [(i, digest(passage(row))) for i, row in sorted(rows.items())]
                  for s, rows in pools.items()}
     return digest(json.dumps([parts, signature], sort_keys=True))
+
+
+def distinct_evidence(ranked, limit=5):
+    """Avoid treating a text chunk repeated on the same PDF page as another source."""
+    selected = []
+    for row in ranked:
+        content = row["content"].strip()
+        if row["kind"] == "texte" and content and any(
+            prev["doc"] == row["doc"] and prev["page"] == row["page"]
+            and prev["kind"] == "page"
+            and content in prev["content"][:1200].split("\nDescription automatique ", 1)[0]
+            for prev in selected
+        ):
+            continue
+        selected.append(row)
+        if len(selected) == limit:
+            break
+    return selected

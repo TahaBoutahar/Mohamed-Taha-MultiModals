@@ -34,3 +34,13 @@ class PartTwoTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 add("test")
             self.assertEqual(len(load(groups)[0]["train"]), 1)
+
+
+class EvidenceSelectionTests(unittest.TestCase):
+    def test_remove_only_repeated_text_on_same_page(self):
+        from maintdoc.part2.dataset import distinct_evidence
+        page = dict(doc="a", page=1, kind="page", content="code A\nDescription automatique B")
+        text = dict(page, kind="texte", content="code A")
+        rest = [dict(text, page=2), dict(text, doc="b"), dict(text, content="code C"),
+                dict(text, content="B"), dict(text, kind="tableau")]
+        self.assertEqual(distinct_evidence([page, text, *rest], limit=6), [page, *rest])

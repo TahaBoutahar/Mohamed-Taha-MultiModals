@@ -35,3 +35,9 @@ Each provider has its own index — restart with the same choice for the dashboa
 Keep keys out of Git and Discord — the person hosting the bot chooses and pays for its AI provider
 
 The demo uses fictional equipment and does not control machinery
+
+## Part 2 — Fine-tuning results
+
+On 100 English Mechanics questions, the adapted cross-encoder ranked the community-preferred answer first 57 times, up from 44 before training — the default MaintDoc search scored 80 and remains active
+
+[Results and methodology](maintdoc/Mechanics-results.md) · [Download the checkpoint](https://github.com/TahaBoutahar/Mohamed-Taha-MultiModals/releases/tag/mechanics-v1) · [Installation and verification](maintdoc/MaintDoc-Guide.md#download-the-trained-checkpoint-without-retraining)

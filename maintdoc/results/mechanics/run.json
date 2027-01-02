@@ -1,0 +1,33 @@
+{
+  "base": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+  "revision": "1427fd652930e4ba29e8149678df786c240d8825",
+  "dataset": "flax-sentence-embeddings/stackexchange_titlebody_best_voted_answer_jsonl",
+  "dataset_revision": "5ce5373dcaed72457e1b61860d7368dca0f10179",
+  "file": "mechanics.stackexchange.com.jsonl.gz",
+  "labels": "Community top-voted answers, automatically mined negatives",
+  "counts": {
+    "train": 800,
+    "validation": 100,
+    "test": 100
+  },
+  "seed": 42,
+  "batch": 8,
+  "max_length": 192,
+  "learning_rate": 1e-05,
+  "trainable": 7246081,
+  "frozen_lower_layers": 8,
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 0.6179314911365509,
+      "validation_loss": 0.4246051013469696
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.5228138503432274,
+      "validation_loss": 0.3870376646518707
+    }
+  ],
+  "initial_validation_loss": 0.5212636590003967,
+  "best_epoch": 2
+}

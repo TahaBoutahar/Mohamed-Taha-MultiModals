@@ -193,9 +193,66 @@ With the Ollama provider, the alternate profile uses MiniLM, CLIP, BLIP and a cr
 
 Return to the existing demo with `export MAINTDOC_EMBEDDINGS=ollama` and restart the affected apps — each profile has a separate index revision
 
-## 4 — Part 2 | Fine-tuning for later
+## 4 — Part 2 | Fine-tuning and evaluation
 
-**Skip training for now** — the annotation screen works with the default install
+### Results on 100 held-out questions
+
+Fine-tuning improved first-place ranking from **44 to 57 out of 100** for the multilingual cross-encoder — MaintDoc’s default search ranked the preferred answer first **80 times**, so the trained model remains an option in Part 2
+
+| Method | First place | Recall@5 | nDCG@5 | MRR@10 |
+|---|---:|---:|---:|---:|
+| EmbeddingGemma | 78% | 95% | 0.8740 | 0.8499 |
+| MaintDoc default | 80% | 94% | 0.8744 | 0.8556 |
+| Original cross-encoder | 44% | 79% | 0.6319 | 0.5900 |
+| Fine-tuned cross-encoder | 57% | 82% | 0.7008 | 0.6728 |
+
+**How to read the results** — each method ranked the same 18 candidates per question from an English [Mechanics Stack Exchange dataset](https://huggingface.co/datasets/flax-sentence-embeddings/stackexchange_titlebody_best_voted_answer_jsonl) — the reference was the top-voted answer — these scores measure retrieval, not the accuracy of generated answers, French manuals or photo interpretation
+
+We used 800 training pairs, 100 validation pairs and 100 test pairs — the model learned from community votes and automatically selected competing answers, independently of the technician annotation workflow
+
+| Checkpoint | Training loss | Validation loss |
+|---|---:|---:|
+| Before training | — | 0.5213 |
+| Epoch 1 | 0.6179 | 0.4246 |
+| Epoch 2 selected | 0.5228 | 0.3870 |
+
+We selected epoch 2 by validation loss before evaluating the test questions — 7,246,081 parameters in the last four transformer layers and ranking head were trained
+
+[Training configuration](results/mechanics/run.json) · [Split indices](results/mechanics/splits.json) · [Test ranks and metrics](results/mechanics/evaluation.json) · [Source and license information](results/mechanics/NOTICE.md)
+
+### Download the trained checkpoint without retraining
+
+If **Mechanics** already appears in the local Part 2 sidebar, skip the download — otherwise run these commands from the maintdoc folder with the Python environment active
+
+```bash
+(
+  set -e
+  dest="${MAINTDOC_DATA:-$HOME/.maintdoc}/part2/mechanics"
+  if [ -e "$dest/run-20270102-092225" ]; then
+    echo "Checkpoint folder already exists, leaving it unchanged"
+    exit 0
+  fi
+  tmp=$(mktemp -d)
+  checksums="$PWD/results/mechanics/SHA256SUMS"
+  curl -fL 'https://github.com/TahaBoutahar/Mohamed-Taha-MultiModals/releases/download/mechanics-v1/maintdoc-mechanics-v1.tar.gz' -o "$tmp/maintdoc-mechanics-v1.tar.gz"
+  (cd "$tmp" && shasum -a 256 -c "$checksums")
+  mkdir -p "$dest"
+  tar -xzf "$tmp/maintdoc-mechanics-v1.tar.gz" -C "$dest"
+  echo "Checkpoint installed — temporary download in $tmp"
+)
+```
+
+[GitHub Release](https://github.com/TahaBoutahar/Mohamed-Taha-MultiModals/releases/tag/mechanics-v1) · [Archive checksum](results/mechanics/SHA256SUMS)
+
+To test the model, install the Part 2 dependencies below, open the dashboard and choose **Mechanics** — select a manual indexed in Part 1 and ask a question under **Essayer le modèle adapté sur vos manuels**
+
+### Annotate your own manuals and evaluate a new model
+
+The local **Mechanics** screen appears when an evaluated external checkpoint is available — choose **Manuels annotés** for the independent human review workflow
+
+The [Mechanics evaluation](Mechanics-results.md) documents the completed experiment, its limitations and how to reproduce it — weights and training data stay outside Git
+
+The annotation screen works with the default install
 
 Only when you need to train, evaluate or test a saved ranker, install these extras in the same virtual environment and reopen Part 2
 
@@ -216,7 +273,7 @@ MAINTDOC_ACCESS=local python launch.py 2
 
 Opening [Part 2](http://127.0.0.1:8502) does not start training
 
-1. Enter a reviewer ID and select **Annoter**
+1. Choose **Manuels annotés** if the corpus selector appears, enter a reviewer ID and select **Annoter**
 2. Use separate manuals for train, validation and test — one demo PDF cannot fill all three partitions
 3. Pick the partition and manuals, enter a question and click **Proposer des extraits**
 4. Mark a passage that answers the question as positive and a plausible but incorrect one as negative — for an orange indicator question, compare an orange F12 row against a blue S02 row if both appear separately
@@ -469,7 +526,7 @@ Open Part 3 or use Discord — retrieve history, check existing tickets and prep
 
 **Third minute — evaluation and limits**
 
-Explain how positive and negative passages teach a ranker — identify the separate validation and test sets — state that training is pending and report only measured results
+Explain how positive and negative passages teach a ranker — identify the separate validation and test sets — compare the original and adapted rankers against the default search using the measured results
 
 ### Short explanation in French
 
@@ -485,6 +542,6 @@ Explain how positive and negative passages teach a ranker — identify the separ
 >
 > LangGraph organise les étapes et MCP donne accès à l’historique et aux tickets — la création exige une validation humaine
 >
-> La deuxième partie prévoit d’améliorer le classement des passages par apprentissage sur des exemples annotés — cet entraînement reste à réaliser
+> Le réentraînement sur Mechanics a fait passer le nombre de bonnes réponses classées en tête de 44 à 57 sur 100 — la recherche par défaut reste meilleure avec 80 sur 100 — les votes de la communauté ne remplacent pas une validation technique
 >
 > Le système ne pilote aucune machine et le technicien reste responsable de la décision

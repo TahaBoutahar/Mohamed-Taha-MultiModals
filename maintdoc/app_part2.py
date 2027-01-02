@@ -8,7 +8,7 @@ import streamlit as st
 from maintdoc.part1 import library
 from maintdoc.part1.config import CLOUD, PROVIDER_LABEL, Settings, missing_ml_packages
 from maintdoc.part1.rag_v2 import Models, answer, retrieve_candidates
-from maintdoc.part2.dataset import SPLITS, records, root, split_map, annotate, load, snapshot, withdraw
+from maintdoc.part2.dataset import SPLITS, records, root, split_map, annotate, load, snapshot, withdraw, distinct_evidence
 
 st.set_page_config(page_title="MaintDoc · Adaptation du classement", layout="wide")
 st.title("MaintDoc · Fine-tuning du reranker")
@@ -36,19 +36,6 @@ else:
         st.stop()
     groups = (st.sidebar.selectbox("Groupe", allowed),)
 
-folder = root(groups)
-labels = records(groups)
-counts = Counter(r["split"] for r in labels)
-for column, split, label in zip(st.columns(3), SPLITS, ["Entraînement", "Validation", "Test"]):
-    column.metric(label, counts[split])
-st.progress(min(len(labels) / 800, 1.0), text=f"{len(labels)} exemples vérifiés · cible de 800 à 1 500")
-stage = st.sidebar.radio("Étape", ["Annoter", "Entraîner", "Évaluer", "Tester le modèle"])
-docs = library.catalog(groups)
-if not docs:
-    st.info("Indexez d’abord des documents dans la partie I, dans ce même groupe.")
-    st.stop()
-
-
 @st.cache_resource
 def encoder():
     return Models(Settings())
@@ -67,6 +54,62 @@ def render(result):
     for item in result["claims"]:
         st.text(item["text"])
         st.caption(f"[{item['source']}] « {item['quote']} »")
+
+
+# Keep community-voted relevance labels separate from human manual annotations.
+external = sorted(
+    (p.parent for p in (library.ROOT / "part2" / "mechanics").glob("run-*/evaluation.json")
+     if (p.parent / "model" / "model.safetensors").is_file()), reverse=True
+) if os.getenv("MAINTDOC_ACCESS", "local") == "local" else []
+if external and st.sidebar.radio("Corpus", ["Mechanics", "Manuels annotés"]) == "Mechanics":
+    run = st.sidebar.selectbox("Expérience", external, format_func=lambda p: p.name)
+    info = json.loads((run / "run.json").read_text())
+    report = json.loads((run / "evaluation.json").read_text())
+    st.subheader("Classement de réponses · Mechanics Stack Exchange")
+    st.caption("Questions en anglais · Réponses retenues selon les votes de la communauté · "
+               "Négatifs sélectionnés automatiquement · Aucune validation par un technicien")
+    st.link_button("Consulter la source", "https://huggingface.co/datasets/flax-sentence-embeddings/stackexchange_titlebody_best_voted_answer_jsonl")
+    for col, key, title in zip(st.columns(3), SPLITS, ["Entraînement", "Validation", "Test"]):
+        col.metric(title, info["counts"][key])
+    st.write(f"Modèle sélectionné à l’époque {info['best_epoch']} · {info['trainable']:,} paramètres ajustés")
+    st.caption(info["base"])
+    st.dataframe(info["history"], hide_index=True)
+    st.subheader("Résultats sur les questions de test")
+    st.caption(f"Mêmes {report['candidate_count']} candidats par question · plus le score est élevé, mieux le modèle classe la réponse retenue")
+    st.dataframe([dict(score, Premier=report["ranks"][score["Method"]].count(1))
+                  for score in report["scores"]], hide_index=True)
+    st.caption("Premier = nombre de questions où la réponse de référence est classée en tête")
+    st.download_button("Exporter les résultats", (run / "evaluation.json").read_bytes(), "mechanics-evaluation.json")
+    docs = library.catalog(groups)
+    if docs and not missing_ml_packages():
+        st.subheader("Essayer le modèle adapté sur vos manuels")
+        st.caption("Ce test utilise uniquement les manuels sélectionnés dans votre bibliothèque")
+        selected = st.multiselect("Manuels", [d["id"] for d in docs],
+            default=[docs[0]["id"]], format_func={d["id"]:d["name"] for d in docs}.get)
+        q = st.text_input("Question", max_chars=500)
+        if st.button("Interroger le modèle adapté", disabled=not q.strip() or not selected):
+            from maintdoc.part2.experiment import Ranker
+            try:
+                pool = retrieve_candidates(encoder(), q, groups, selected)
+                rows = distinct_evidence(Ranker(run / "model").order(q, pool))
+                render(answer(encoder(), q, rows, groups))
+                for row in rows:
+                    show(row)
+            except Exception as exc:
+                st.error(f"Test interrompu · {exc}")
+    st.stop()
+
+folder = root(groups)
+labels = records(groups)
+counts = Counter(r["split"] for r in labels)
+for column, split, label in zip(st.columns(3), SPLITS, ["Entraînement", "Validation", "Test"]):
+    column.metric(label, counts[split])
+st.progress(min(len(labels) / 800, 1.0), text=f"{len(labels)} exemples vérifiés · cible de 800 à 1 500")
+stage = st.sidebar.radio("Étape", ["Annoter", "Entraîner", "Évaluer", "Tester le modèle"])
+docs = library.catalog(groups)
+if not docs:
+    st.info("Indexez d’abord des documents dans la partie I, dans ce même groupe.")
+    st.stop()
 
 
 if stage == "Annoter":
